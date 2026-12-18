@@ -1,0 +1,25 @@
+drm/i915/vrr: don't compute fixed RR timings when vmin >= vmax
+
+Partial revert of dda7dcd9da73 ("drm/i915/vrr: Use fixed timings for
+platforms that support VRR"), as proposed by Benjamin Tissoires:
+https://lore.kernel.org/all/20260218-wip-fix-iris-plus-v1-1-e6b969defd6d@kernel.org/
+
+Without it, enabling HDMI on Ice Lake (HP Laptop 15-dw2xxx, 8086:8a56)
+hard-hangs the machine, even with 237aab549676.
+
+This file documents the change. build_files/build-i915.sh applies it by
+inserting the two lines before the anchor line, so that it keeps working
+when the surrounding code changes (the anchor exists in 7.3 and 7.4).
+
+--- a/drivers/gpu/drm/i915/display/intel_vrr.c
++++ b/drivers/gpu/drm/i915/display/intel_vrr.c
+@@ -462,6 +462,9 @@
+ 		vmax = vmin;
+ 	}
+
++	if (vmin >= vmax)
++		return;
++
+ 	if (crtc_state->uapi.vrr_enabled && vmin < vmax)
+ 		intel_vrr_compute_vrr_timings(crtc_state, vmin, vmax);
+ 	else if (is_cmrr_frac_required(crtc_state) && is_edp)

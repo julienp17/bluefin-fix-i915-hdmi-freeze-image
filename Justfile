@@ -100,6 +100,20 @@ build $target_image=image_name $tag=default_tag:
 
     BUILD_ARGS=()
     LABELS=()
+    # MOK private key used to sign i915 (CI: written from the MOK_KEY secret)
+    if [[ -n "${MOK_KEY_FILE:-}" ]]; then
+        BUILD_ARGS+=("--secret" "id=mok_key,src=${MOK_KEY_FILE}")
+    else
+        echo "MOK_KEY_FILE not set: i915 is signed with a throwaway key (test build)" >&2
+        BUILD_ARGS+=("--build-arg" "MOK_REQUIRED=0")
+    fi
+    # Base pinned by digest (CI), recorded with the commit so that daily runs
+    # can skip the rebuild when nothing changed
+    if [[ -n "${BASE_IMAGE:-}" ]]; then
+        BUILD_ARGS+=("--build-arg" "BASE_IMAGE=${BASE_IMAGE}")
+        LABELS+=("--label" "io.github.bluefin-fix.base-digest=${BASE_IMAGE#*@}")
+        LABELS+=("--label" "io.github.bluefin-fix.source-sha=${GITHUB_SHA:-$(git rev-parse HEAD)}")
+    fi
     if [[ -z "$(git status -s)" ]]; then
         GIT_SHA=$(git rev-parse --short HEAD)
         LABELS+=("--label" "io.artifacthub.package.readme-url=https://raw.githubusercontent.com/{{ repo_organization }}/{{ image_name }}/${GIT_SHA}/README.md")
