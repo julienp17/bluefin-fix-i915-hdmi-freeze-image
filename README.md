@@ -2,7 +2,7 @@
 
 [Bluefin](https://projectbluefin.io) `stable`, with the `i915` module rebuilt to fix a **hard hang when an HDMI monitor is connected on Intel Ice Lake** laptops.
 
-Rebuilt daily from `ghcr.io/ublue-os/bluefin:stable` and published at:
+Checked daily: rebuilt and published whenever `ghcr.io/ublue-os/bluefin:stable` changes, at:
 
 ```
 ghcr.io/julienp17/bluefin-fix-i915-hdmi-freeze-image:stable
@@ -47,6 +47,6 @@ sudo mokutil --import /usr/share/bluefin-fix-i915-hdmi-freeze/MOK.der
 sudo bootc switch --enforce-container-sigpolicy ghcr.io/ublue-os/bluefin:stable
 ```
 
-A French user guide is in [`docs/MODE-EMPLOI.md`](docs/MODE-EMPLOI.md).
+User guide: [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md).
 
 Built from [ublue-os/image-template](https://github.com/ublue-os/image-template).
