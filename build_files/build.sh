@@ -26,6 +26,11 @@ jq '.transports.docker["ghcr.io/julienp17/bluefin-fix-i915-hdmi-freeze-image"] =
 mv "$policy.new" "$policy"
 chmod 0644 "$policy"
 
+# Tell this image apart from the official Bluefin in the boot menu
+# (ostree names boot entries after PRETTY_NAME)
+sed -i 's/^PRETTY_NAME="Bluefin /PRETTY_NAME="Bluefin HDMI fix /' /usr/lib/os-release
+grep -q '^PRETTY_NAME="Bluefin HDMI fix ' /usr/lib/os-release
+
 dest=/usr/lib/modules/${KVER}/kernel/drivers/gpu/drm/i915/i915.ko.xz
 test -f "$dest"
 install -m0644 /i915/i915.ko.xz "$dest"

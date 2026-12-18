@@ -29,6 +29,8 @@ The line marked `●` is the running system. It must mention `bluefin-fix-i915-h
 
 ## The boot menu (GRUB)
 
+Entries for this image are named **"Bluefin HDMI fix (Version: …)"**. The official Bluefin ones are named "Bluefin (Version: …)".
+
 The menu shows these entries:
 
 - **The current system**, which is the default.
@@ -128,5 +130,11 @@ When the build fails, no new image is published. Your machine stays on the last 
    3. If Secure Boot was off, turn it on in the firmware setup.
 
    Without this enrollment, `i915` does not load with Secure Boot on. The laptop panel still lights up in basic mode, and HDMI stays dark.
+
+   Bluefin's extra kernel modules are signed with the Universal Blue key, not Fedora's. Enroll that key too, the same way. The password asked in MokManager is `universalblue`:
+
+   ```bash
+   ujust enroll-secure-boot-key
+   ```
 
 6. Check the module with `modinfo i915 | grep signer`, and only then plug in HDMI.
