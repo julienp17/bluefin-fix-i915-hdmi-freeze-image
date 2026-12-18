@@ -30,7 +30,17 @@ jobs:
     outputs:
       base_image: ${{ steps.check.outputs.base_image }}
       skip: ${{ steps.check.outputs.skip }}
+    permissions:
+      actions: write
     steps:
+      # GitHub disables scheduled workflows of public repos after 60 days
+      # without commits. Re-enabling it through the API resets that counter.
+      - name: Keep the daily schedule enabled
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/build.yml/enable"
+
       - name: Compare base digest and commit with the published image
         id: check
         env:
