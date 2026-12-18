@@ -1,0 +1,4 @@
+# Signatures are cosign "sigstore attachments" stored next to the image
+docker:
+  ghcr.io/julienp17/bluefin-fix-i915-hdmi-freeze-image:
+    use-sigstore-attachments: true
