@@ -1,13 +1,23 @@
-# User guide: Bluefin with the HDMI fix
+# User guide
 
-This image is Bluefin `stable` with a single change: the Intel graphics driver (`i915`) is rebuilt with one extra check, which stops the laptop from freezing when the HDMI monitor is plugged in.
+This image is Bluefin `stable` with a single change: the Intel graphics driver (`i915`) is rebuilt with one extra check. On some **Ice Lake** laptops (10th gen Intel Core "G" processors such as the i3-1005G1, i5-1035G1 or i7-1065G7, with Iris Plus or UHD graphics), it stops the whole machine from freezing when an HDMI monitor is plugged in.
 
-> **While the laptop runs an image without the fix, do not plug in HDMI.** The machine freezes.
+The README describes the bug in detail.
+
+## Is this for you?
+
+It probably is if all of these are true:
+
+- `lspci -nn | grep VGA` shows an Ice Lake GPU (device IDs `8086:8a5x` or `8086:8a7x`, for example `8a56`, `8a52`, `8a5c`);
+- plugging in an HDMI monitor freezes the whole machine (grey screen, no network, Magic SysRq does nothing) on kernels **6.16 and newer**;
+- the same monitor works on 6.15 and older, or with `nomodeset` (no HDMI picture then, but no freeze).
+
+> **While your machine runs a kernel without the fix, do not plug in HDMI.** It freezes.
 
 ## Day to day: nothing to do
 
 - Every day, GitHub checks for a new Bluefin `stable`. When there is one, GitHub rebuilds this image with the fix and publishes it.
-- The laptop looks for updates on its own (`uupd`, daily at 4 am, or at boot if it was off). It applies them at the **next reboot**.
+- Bluefin looks for updates on its own (`uupd`, daily). It applies them at the **next reboot**.
 
 To see where things stand:
 
@@ -23,27 +33,21 @@ The menu shows these entries:
 
 - **The current system**, which is the default.
 - **The previous system**, the one before the last update.
-- **The official Bluefin**, pinned at install time.
+- **The official Bluefin**, if you pinned it as in the install steps below.
 
-The pinned official Bluefin is never removed by updates, and it never updates either: it stays at the version it had on the day of the switch. Use it only if the custom image no longer boots. **HDMI freezes on it.**
+A pinned deployment is never removed by updates, and it never updates either: it stays at the version it had when you pinned it. Use it only if this image no longer boots. **HDMI freezes on it.**
 
 bootc follows a single image at a time, so the menu cannot also hold an official Bluefin that keeps updating.
 
 ## Check that HDMI works
 
-The PGM270 must be detected:
+Plug in the monitor. Then check that it is detected and which modes it offers (replace `HDMI-A-1` if your connector has another name, see `ls /sys/class/drm/`):
 
 ```bash
-od -An -c -j 95 -N 40 /sys/class/drm/card*-HDMI-A-1/edid | tr -d ' \n'
+cat /sys/class/drm/card*-HDMI-A-1/status /sys/class/drm/card*-HDMI-A-1/modes
 ```
 
-It must run at 2560x1440 (the output must contain `2560x1440@59.951`):
-
-```bash
-gdbus call --session --dest org.gnome.Mutter.DisplayConfig --object-path /org/gnome/Mutter/DisplayConfig --method org.gnome.Mutter.DisplayConfig.GetCurrentState | grep -oE ".[0-9]{3,4}x[0-9]{3,4}@[0-9.]+.[^}]{0,60}is-current"
-```
-
-The loaded module must be ours (signer `bluefin-fix-i915-hdmi-freeze MOK`):
+Check that the loaded module is the one from this image. Its signer is `bluefin-fix-i915-hdmi-freeze MOK`:
 
 ```bash
 modinfo i915 | grep signer
@@ -67,65 +71,62 @@ Then reboot.
 sudo bootc switch --enforce-container-sigpolicy ghcr.io/ublue-os/bluefin:stable
 ```
 
-## If GitHub stops publishing the image
+## When the image stops updating
 
-The "Build container image" workflow fails in the repository's *Actions* tab, and GitHub emails the repository owner. The laptop stays on the last image that worked, with no updates. The error message says why:
+When the build fails, no new image is published. Your machine stays on the last image that worked, with no updates. The repository's *Actions* tab shows the reason:
 
-- **"The fix already seems to be in this kernel"**: the fix reached the Fedora kernel. Check it, carefully: boot a live USB, or plug in HDMI after the switch. Then go back to the official Bluefin with the command above.
+- **"The fix already seems to be in this kernel"**: the fix reached the Fedora kernel. Go back to the official Bluefin (command above), then plug in HDMI carefully.
 
-  Once back, you can remove the MOK key if you want. Run this command **before** switching, while the certificate file still exists:
+  You can also remove the MOK certificate. Run this **before** switching, while the certificate file still exists:
 
   ```bash
   sudo mokutil --delete /usr/share/bluefin-fix-i915-hdmi-freeze/MOK.der
   ```
 
 - **"Anchor line found …"**: the code around the fix changed in a new kernel version. `build_files/build-i915.sh` needs updating.
-- **Any other error** (koji down, GitHub outage…): run the workflow again the next day, or by hand with *Run workflow*.
+- **Any other error** (koji down, GitHub outage…): the next daily run usually fixes it.
 
-## First install (done once, kept for reference)
+## First install
 
-1. Remove the layered packages, otherwise they follow the switch:
+1. Optional: if you layered packages with `rpm-ostree install`, they follow the switch. To drop them all:
 
    ```bash
    sudo rpm-ostree reset
    ```
 
-2. Reboot. Then pin the official Bluefin so it stays in the boot menu. `0` is its index in `rpm-ostree status`: check it first.
+   Then reboot.
+
+2. Optional: pin your current official Bluefin so it stays in the boot menu as a fallback. Its index is its position in `rpm-ostree status`, counting from `0` at the top; check it before running:
 
    ```bash
    sudo ostree admin pin 0
    ```
 
-3. Switch. The laptop does not have the image's key yet, so this first switch is not verified:
+3. Switch. Your machine does not have this image's signing key yet, so this first switch is not verified:
 
    ```bash
    sudo bootc switch ghcr.io/julienp17/bluefin-fix-i915-hdmi-freeze-image:stable
    ```
 
-4. Enroll the MOK key. Pick a temporary password: it is asked only once, at the next boot.
+   Then reboot. Do not plug in HDMI yet.
 
-   ```bash
-   sudo mokutil --import /usr/share/bluefin-fix-i915-hdmi-freeze/MOK.der
-   ```
-
-   That file only exists once the laptop runs the new image. On the old one, take it from the repository (`secureboot/MOK.der`).
-
-5. Reboot, and **stay in front of the screen**. In the blue MokManager screen:
-   1. Choose *Enroll MOK*, then *Continue*, then *Yes*.
-   2. Type the password.
-   3. Choose *Reboot*.
-
-6. In the firmware setup (F10 at boot on this HP), turn Secure Boot back on.
-7. Turn on signature checks for later updates:
+4. Turn on signature checks for later updates. This image ships its own `cosign.pub` and signature policy:
 
    ```bash
    sudo bootc switch --enforce-container-sigpolicy ghcr.io/julienp17/bluefin-fix-i915-hdmi-freeze-image:stable
    ```
 
-8. Check Secure Boot:
+5. **Secure Boot only.** If `mokutil --sb-state` says Secure Boot is disabled, skip to step 6. If you want to turn it on, or it is already on, enroll the MOK certificate that signs the rebuilt `i915`:
 
-   ```bash
-   mokutil --sb-state
-   ```
+   1. Run the import. Pick a temporary password: it is asked only once, at the next boot.
 
-   Then check the module with `modinfo i915 | grep signer`, and only after that plug in HDMI.
+      ```bash
+      sudo mokutil --import /usr/share/bluefin-fix-i915-hdmi-freeze/MOK.der
+      ```
+
+   2. Reboot and **stay in front of the screen**. In the blue MokManager screen, choose *Enroll MOK*, then *Continue*, then *Yes*. Type the password, then choose *Reboot*.
+   3. If Secure Boot was off, turn it on in the firmware setup.
+
+   Without this enrollment, `i915` does not load with Secure Boot on. The laptop panel still lights up in basic mode, and HDMI stays dark.
+
+6. Check the module with `modinfo i915 | grep signer`, and only then plug in HDMI.
