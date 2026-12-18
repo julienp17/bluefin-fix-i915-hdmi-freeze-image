@@ -69,7 +69,19 @@ jobs:
       # This actually builds the container image
       - name: Build Image
         id: build-image
+        env:
+          MOK_KEY: ${{ secrets.MOK_KEY }}
+          PUBLISHING: ${{ github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         run: |
+          if [[ -n "${MOK_KEY}" ]]; then
+            umask 077
+            MOK_KEY_FILE="$(mktemp)"
+            printf '%s\n' "${MOK_KEY}" > "${MOK_KEY_FILE}"
+            export MOK_KEY_FILE
+          elif [[ "${PUBLISHING}" == "true" ]]; then
+            echo "::error::MOK_KEY secret missing: refusing to publish an image whose i915 is not signed with the MOK key"
+            exit 1
+          fi
           just build \
             ${IMAGE_NAME} \
             ${DEFAULT_TAG}

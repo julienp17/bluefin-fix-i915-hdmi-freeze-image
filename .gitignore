@@ -4,3 +4,7 @@ output
 _build-*/**
 *_chunkah_*
 *_rpm-ostree_*
+
+# Private keys never go in this public repo
+*.key
+*.pem
