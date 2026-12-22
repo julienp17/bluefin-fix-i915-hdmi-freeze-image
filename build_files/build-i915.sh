@@ -14,7 +14,7 @@
 
 set -euo pipefail
 
-ANCHOR='if (crtc_state->uapi.vrr_enabled && vmin < vmax)'
+FIX_PATCH=/ctx/patches/0001-drm-i915-vrr-Don-t-touch-VRR-timing-registers-on-pre.patch
 FIX_FILE=drivers/gpu/drm/i915/display/intel_vrr.c
 
 mapfile -t kvers < <(ls /usr/lib/modules)
@@ -53,25 +53,27 @@ cp ../Makefile.rhelver .
 sed -i "s/^EXTRAVERSION.*/EXTRAVERSION = -${KR}.${ARCH}/" Makefile
 
 # --- The fix -----------------------------------------------------------------
-if grep -qE '^\s*if \(vmin >= vmax\)' "$FIX_FILE"; then
+# Is a fix already there? Look inside intel_vrr_compute_config() only, for
+# Ville Syrjälä's HDMI check (even reworded) or Benjamin Tissoires' early return.
+func=$(awk '/^intel_vrr_compute_config\(/ { f = 1 } f { print } f && /^}/ { exit }' "$FIX_FILE")
+if [[ -z $func ]]; then
+    echo "intel_vrr_compute_config() not found in ${FIX_FILE}: the code changed, update the fix." >&2
+    exit 1
+fi
+if grep -qE 'INTEL_OUTPUT_HDMI|if \(vmin >= vmax\)' <<< "$func"; then
     cat >&2 <<EOF
-The fix already seems to be in this kernel (${KVER}): '${FIX_FILE}' contains
-'if (vmin >= vmax)'. Check it, then go back to the official Bluefin image
-(see README). Stopping so that no needless image is published.
+The fix already seems to be in this kernel (${KVER}): see
+intel_vrr_compute_config() in ${FIX_FILE}. Check it, then go back to the
+official Bluefin image (see README). Stopping so that no needless image is
+published.
 EOF
     exit 1
 fi
-n=$(grep -cF "$ANCHOR" "$FIX_FILE" || true)
-if [[ $n -ne 1 ]]; then
-    echo "Anchor line found ${n} times in ${FIX_FILE} (expected 1): the code changed, update the fix." >&2
+if ! patch -p1 -F1 --no-backup-if-mismatch < "$FIX_PATCH"; then
+    echo "The fix does not apply to ${KVER}: the code changed, update ${FIX_PATCH##*/}." >&2
     exit 1
 fi
-awk -v anchor="$ANCHOR" '
-    index($0, anchor) && !done { print "\tif (vmin >= vmax)\n\t\treturn;\n"; done = 1 }
-    { print }
-' "$FIX_FILE" > "$FIX_FILE.new"
-mv "$FIX_FILE.new" "$FIX_FILE"
-grep -n -B3 -A3 'if (vmin >= vmax)' "$FIX_FILE"
+grep -n -B2 -A2 'INTEL_OUTPUT_HDMI' "$FIX_FILE"
 
 # --- Build -------------------------------------------------------------------
 cp "/usr/lib/modules/${KVER}/config" .config

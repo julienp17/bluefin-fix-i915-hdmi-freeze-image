@@ -85,7 +85,7 @@ When the build fails, no new image is published. Your machine stays on the last 
   sudo mokutil --delete /usr/share/bluefin-fix-i915-hdmi-freeze/MOK.der
   ```
 
-- **"Anchor line found …"**: the code around the fix changed in a new kernel version. `build_files/build-i915.sh` needs updating.
+- **"The fix does not apply …"**: the code around the fix changed in a new kernel version. The patch in `patches/` needs updating.
 - **Any other error** (koji down, GitHub outage…): the next daily run usually fixes it.
 
 ## First install
