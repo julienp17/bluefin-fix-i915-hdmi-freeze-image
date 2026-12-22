@@ -1,11 +1,12 @@
 # Bluefin (stable) + i915 rebuilt with the Ice Lake HDMI hang fix.
-# See README.md and patches/i915-vrr-skip-fixed-rr-timings.diff.
+# See README.md and patches/.
 
 ARG BASE_IMAGE=ghcr.io/ublue-os/bluefin:stable
 
 # Build scripts and files, kept out of the final image
 FROM scratch AS ctx
 COPY build_files /
+COPY patches /patches
 COPY system_files /system_files
 COPY secureboot /secureboot
 COPY cosign.pub /cosign.pub
